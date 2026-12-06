@@ -1,0 +1,11 @@
+{
+  "name": "craft-skills",
+  "author": {
+    "name": "dualface",
+    "url": "https://github.com/dualface"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dualface/craft-skills"
+  }
+}
