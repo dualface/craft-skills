@@ -17,7 +17,7 @@ Frontier coding agents already know textbook definitions of race conditions, Fit
 These skills focus strictly on what changes agent output in practice:
 
 - **Concrete thresholds and forbidden zones:** Not "use optimistic UI and skeletons", but exact non-overlapping latency cutoffs (`<=100ms` silent, `200-300ms` delayed matched skeleton fade-in, `>3s` determinate progress + cancel) and explicit guardrails (never optimistic on payments or irreversible deletes; never persist passwords/tokens/PII to `localStorage`/`IndexedDB`).
-- **Mandatory counterexamples and anti-vacuous coverage:** Audit skills require a minimal failing input or 2-3 step concurrency sequence for every defect, risk-tagged `Open Questions`, PR diff scoping (never failing a PR on unrelated legacy debt), and an explicit list of inspected files, skipped lenses, and unverified runtime behaviors.
+- **Mandatory counterexamples, trust boundary, and anti-vacuous coverage:** Audit skills require a minimal failing input or 2-3 step concurrency sequence for every defect, risk-tagged `Open Questions`, local diff scoping (never failing a change set on unrelated legacy debt), an explicit untrusted-data boundary against embedded instructions, and an explicit list of inspected files, skipped lenses, and unverified runtime behaviors.
 - **Stack and profile calibration:** `craft-ui` calibrates rules across 3 UI profiles (`Pro Workbench`, `Consumer App`, `Content / Marketing Page`), while `craft-correctness` and `craft-copy` route checks by stack (`Backend`, `Frontend`, `CLI/Daemon/TUI`, `Tests`, `i18n`) so agents never push decorative motion onto developer tools or CSS rules onto backend services.
 - **Unified read-only verdict contract:** Audit skills share a consistent 4-state verdict contract (`PASS` / `FAIL` / `NEEDS DECISION` / `BLOCKED`), multi-skill merge protocol, and `Re-Review Mode`, defaulting to read-only reports without modifying source files—ready for independent review sessions or multi-agent review gates.
 - **100% pure Markdown, zero runtime dependencies:** Every skill under `skills/` is completely self-contained with no scripts or external tools required (safe to install individually via `npx skills add --skill ...` on any OS or sandbox).
@@ -86,7 +86,7 @@ The repository root also includes [plugin.json](plugin.json) for Antigravity and
 
 Invoke by skill name or describe the task naturally—each skill carries bilingual trigger phrases in its `description`:
 
-- **Audit a PR or module for silent bugs:**
+- **Audit local code changes or a module for silent bugs:**
   > Run `craft-correctness` on `src/auth/` and `src/hooks/`. Report findings only.
 - **Audit UI or CLI copy and build a verb glossary:**
   > Use `craft-copy` to audit `src/locales/` and `src/components/modals/`.

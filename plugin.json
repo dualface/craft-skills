@@ -1,6 +1,6 @@
 {
   "name": "craft-skills",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Pure-text Agent Skills for correctness auditing, interface copy consistency, and production UI responsiveness, state resilience, and motion craft.",
   "license": "MIT",
   "author": {
