@@ -42,8 +42,7 @@ Check data-bearing interactive components against all 6 states *(on `Content / M
 4. **Partial:** Missing avatar, null subtitle, optional fields absent, or 1 of 4 widgets failed -> degrade gracefully with fallbacks without breaking alignment.
 5. **Error:**
    - **Hard rule:** NEVER wipe user-entered form fields or scroll position on submit failure.
-   - Preserve input, highlight failing fields inline, and provide a working retry control.
-   - Wrap non-critical sub-widgets in independent error boundaries so one failing card never blanks the page (coordinate with `craft-correctness` `IB`).
+   - Preserve input, highlight failing fields inline, and provide a working retry control and clear degraded fallback UI (coordinate with `craft-correctness` `IB` for Error Boundary isolation and fault-propagation checks).
 6. **Overflow:**
    - Check 60-character unbroken strings (`https://...`, wide CJK/German labels), 0-item and 500-item lists, 320px narrow viewports, and 200% zoom.
    - Apply `min-width: 0` on flex/grid children, explicit `overflow-wrap: anywhere` or intentional `text-overflow: ellipsis` with accessible full text.

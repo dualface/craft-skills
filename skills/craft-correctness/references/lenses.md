@@ -67,7 +67,7 @@ A universal statement ("every element in S satisfies P", or `P => Q`) evaluates 
 1. **Temporary ID reconciliation:** Item created with `tempId` gets edited/deleted before server returns real `id`.
 2. **Rapid toggle race:** Clicking Like `on -> off -> on` in 300ms causes out-of-order responses to flip UI erratically unless serialized or version-stamped.
 3. **Destructive rollback:** Request B fails and restores a stale pre-B snapshot, wiping out Request C that succeeded concurrently. Revert only B's delta or replay pending mutations.
-4. **Forbidden domain:** Irreversible, financial, or high-failure mutations (payments, transfers, destructive deletes, scarce inventory) must not fake optimistic success (also see `craft-ui`).
+4. **Forbidden domain:** Irreversible, financial, or high-failure mutations (payments, transfers, destructive deletes, scarce inventory) must not fake optimistic success (`High` when audited here; UX gating also covered in `craft-ui`).
 
 ### Read-After-Write / Client Linearizability
 - **Trigger:** User saves settings/profile (`PATCH` returns 200), immediately navigates or refetches, and reads stale cache or lagging replica -> UI visibly flashes back to old state.
@@ -101,7 +101,7 @@ A universal statement ("every element in S satisfies P", or `P => Q`) evaluates 
   - **Throttle** (steady max cadence): `scroll`, `resize`, `mousemove`/`pointermove`, progress updates. Note: `{ passive: true }` is NOT throttling.
 
 ### Failure Isolation & Tail Latency (P99)
-- Wrap secondary widgets and `localStorage` access in independent error boundaries / `try-catch` fallbacks so failures never blank the core path (see `craft-ui` for UI fallback presentation).
+- Wrap secondary widgets and `localStorage` access in independent error boundaries / `try-catch` fallbacks so failures never blank the core path (missing isolation that crashes the core flow is `High`; affecting only a secondary widget is `Medium`; see `craft-ui` for fallback UI presentation).
 - Avoid single-budget serial loops or blocking `Promise.all` across heterogeneous backends where one hanging P99 dependency starves healthy backends (probability of hitting P99 across `N` calls is `1 - 0.99^N`). Use per-backend sub-timeouts, concurrent fan-out, or `Promise.allSettled` for non-critical dependencies.
 
 ---

@@ -10,8 +10,9 @@ description: >-
   idempotency, missing backpressure, failure amplification, and unstable list keys.
   Triggers: "craft-correctness", "correctness audit", "vacuously true", "false-green",
   "race condition", "stale overwrite", "liveness", "deadlock", "idempotency",
-  "double submit", "duplicate charge", "backpressure", "正确性审计", "空真", "假绿测试",
-  "竞态", "旧数据闪回", "一直转圈", "卡死", "死锁", "重复提交", "幂等", "背压".
+  "double submit", "duplicate charge", "backpressure", "unstable list keys",
+  "正确性审计", "空真", "假绿测试", "竞态", "旧数据闪回", "一直转圈", "卡死",
+  "死锁", "重复提交", "幂等", "背压", "乐观更新", "列表重排", "防抖节流".
 ---
 
 # craft-correctness: Adversarial Correctness & Concurrency Audit
@@ -22,36 +23,37 @@ Read [references/lenses.md](references/lenses.md) before auditing to apply langu
 
 ## Operating Rules
 
-- **Default to read-only audit.** Do not edit target files unless the user explicitly asks you to apply fixes.
-- **Reply in the user's conversation language** (default English if unspecified). **Always keep line 1 `Verdict: <STATUS>` in verbatim English**, along with code identifiers, file paths, and lens codes.
+- **Default to read-only audit.** Do not edit target files unless the user explicitly asks to apply fixes. When applying fixes, edit only confirmed defects and summarize changes plus verification performed.
+- **Language rule:** Reply in the user's conversation language (default English if unspecified). In read-only audit mode, **always keep line 1 `Verdict: <STATUS>` in verbatim English**, along with code identifiers, file paths, and lens codes.
 - **Independent review friendly.** Do not assume prior author intent. You may read 1 hop into direct callers/callees (read-only) to verify invariants or shared client timeouts; anything beyond scope goes under `Open Questions`—never guess.
-- **Counterexample required.** Every finding must include a concrete minimal failing input or 2-3 step concurrency sequence grounded in the inspected code. Without one, list it under `Open Questions` instead.
+- **Counterexample required.** Every finding must include a concrete minimal failing input or 2-3 step concurrency sequence grounded in the inspected code. Without one, list it under `Open Questions` with an explicit risk level instead.
 - **No vacuous clean passes.** Always state exact files/symbols inspected, lenses applied, lenses skipped (with reason), and what remains unverified at runtime.
+- **Multi-Skill Reviews:** When combined with sibling `craft-*` audits in one session, emit **one** combined line-1 `Verdict:` using the strictest status (`BLOCKED` / `FAIL` > `NEEDS DECISION` > `PASS`), then organize findings by skill preserving distinct IDs (`C#` / `P#` / `U#`) and each skill's coverage notes.
 
 ## Scope & Non-Goals
 
-- **In scope:** Business logic, auth/permission guards, async data flows, state machines, optimistic rollback/reconciliation, streaming/event handlers, backend mutations, retries, failure isolation, dynamic list keys, and unit/integration/E2E tests.
-- **Out of scope:** Visual styling, layout polish, loading UX/skeletons, motion curves (use `craft-ui`); UI/CLI wording and verb consistency (use `craft-copy`); product scope or PRD trade-offs (handle separately before code audit).
+- **In scope:** Business logic, auth/permission guards, async data flows, state machines, optimistic rollback/reconciliation, streaming/event handlers, backend mutations, retries, failure isolation/propagation, dynamic list keys, and unit/integration/E2E tests.
+- **Out of scope:** Visual styling, layout polish, loading UX/skeletons, fallback UI presentation, motion curves (use `craft-ui`); UI/CLI wording and verb consistency (use `craft-copy`); product scope or PRD trade-offs (handle separately before code audit).
 
 ## Audit Workflow
 
-### Step 1: Identify Scope and Stack
+### Step 1: Identify Scope, Diff Boundary & Stack
 
-Determine target files or diff and map lenses cleanly (every lens must be either applied or explicitly skipped):
+Determine target files or PR diff and map lenses cleanly (every lens must be either applied or explicitly skipped):
+- **PR / Diff Scope Rule:** When auditing a PR or diff, read full enclosing files and 1-hop callers for context, but **only defects introduced or directly affected by the diff count toward `Verdict`**. Note severe pre-existing defects separately as non-blocking follow-ups.
 - `Backend / API` -> apply `VT`, `LV`, `RC`, `DL`, `IB`; skip `SI`.
 - `Frontend / Client` -> apply all 6 lenses (`VT`, `LV`, `RC`, `DL`, `IB`, `SI`).
 - `CLI / Daemon / Stream / TUI` -> apply `VT`, `LV`, `RC`, `DL`, `IB`; skip `SI` (unless rendering keyed dynamic UI lists).
 - `Tests / Validation` -> apply `VT`, `RC`, `LV`; apply `DL`/`IB` only to concurrency/load tests; skip `SI`.
 
-### Step 2: Optional Pre-Scan for Leads
+### Step 2: Optional Native Search Leads
 
-When Node.js (18.3+) is available and scope spans multiple files, resolve `<skill_dir>` to the directory containing this `SKILL.md` and run:
+When scope spans many files, use your built-in search/grep tools to spot high-risk entry points quickly before reading full control flow:
+- `VT`: `.every(`, `all(`, `.iter().all(`, test loops containing `expect(` / `assert` / `t.Fatal`
+- `LV` / `DL`: `setLoading(true)` / `loading = true`, `.Lock()` / `.RLock()`, `ResizeObserver`, `context.Canceled`
+- `RC` / `IB` / `SI`: `fetch(` / `axios.`, `onmessage` / `.on('data'`, `addEventListener('scroll'|'resize'`, `key={index}` / `key={i}`
 
-```bash
-node <skill_dir>/scripts/scan-hints.mjs <target_path...>
-```
-
-If `<skill_dir>` is not exposed by the runtime or the script cannot be located, skip this step silently and read the target code directly—do not guess paths. Treat scanner hits strictly as **leads, never findings**: verify every hit in source context, and never stop at scanner hits alone.
+Treat search hits strictly as **leads, never findings**: verify control flow in full context and never stop at keyword hits alone.
 
 ### Step 3: Run the 6 Adversarial Lenses
 
@@ -80,17 +82,17 @@ Do **not** flag:
 | Severity | Definition |
 | --- | --- |
 | `Critical` | Fail-open auth/approval bypass, silent data loss/corruption, duplicate financial/irreversible side effect, guaranteed deadlock. |
-| `High` | Reachable stuck UI/lock/budget blowout (`LV`), user-visible stale overwrite (`RC`), actively false-green test skipping assertions and masking broken behavior (`VT`), unbounded memory/CPU freeze under normal bursts (`IB`), state corruption on list reorder (`SI`). |
-| `Medium` | Latent vacuous test (passes with current fixtures but turns green on empty/timeout degradation), edge-case race, missing failure isolation on secondary widget, suboptimal retry/backoff, fragile invariant relying on caller discipline. |
+| `High` | Reachable stuck UI/lock/budget blowout (`LV`), user-visible stale overwrite or optimistic success faked on irreversible/financial mutation (`RC`), actively false-green test skipping assertions and masking broken behavior (`VT`), unbounded memory/CPU freeze under normal bursts or missing failure isolation crashing the core flow (`IB`), state corruption on list reorder (`SI`). |
+| `Medium` | Latent vacuous test (passes with current fixtures but turns green on empty/timeout degradation), edge-case race, missing failure isolation affecting only a secondary widget (`IB`), suboptimal retry/backoff, fragile invariant relying on caller discipline. |
 | `Low` | Defensive hardening with low real-world trigger probability. |
 
-**Unified Line-1 Verdict (keep exact English wording):**
-- `Verdict: PASS` — Zero `Critical`, `High`, and `Medium` findings (`Low` findings allowed), no unresolved `High`/`Critical`-risk `Open Questions`, and scope was inspected.
-- `Verdict: FAIL` — One or more `Critical` or `High` findings.
-- `Verdict: NEEDS DECISION` — Zero `Critical`/`High` findings, but one or more `Medium` findings, architectural trade-offs, or unresolved `High`/`Critical`-risk `Open Questions` requiring owner confirmation.
+**Unified Line-1 Verdict (read-only audit mode; keep exact English wording):**
+- `Verdict: PASS` — Zero `Critical`, `High`, and `Medium` open findings (`Low` allowed), zero unresolved `High`/`Critical`-risk `Open Questions`, and scope was inspected.
+- `Verdict: FAIL` — One or more `Critical` or `High` open findings.
+- `Verdict: NEEDS DECISION` — Zero `Critical`/`High` open findings, but one or more `Medium` open findings, architectural trade-offs, or unresolved `High`/`Critical`-risk `Open Questions` requiring owner confirmation.
 - `Verdict: BLOCKED` — Target files missing, unreadable, or essential context unavailable.
 
-## Report Format
+## Report Format (Read-Only Audit Mode)
 
 Follow [examples/audit-report.md](examples/audit-report.md). Start with the exact English verdict line:
 
@@ -98,7 +100,7 @@ Follow [examples/audit-report.md](examples/audit-report.md). Start with the exac
 Verdict: FAIL
 
 ## Summary
-<1-2 sentences: highest-risk defect(s) and blast radius.>
+<1-2 sentences: open finding counts by severity and blast radius.>
 
 ## Findings
 
@@ -109,7 +111,7 @@ Verdict: FAIL
 - **Fix:** <Minimal, exact code change or invariant to enforce.>
 
 ## Open Questions
-- <Items not confirmed statically, with how to confirm them. Omit if none.>
+- [Risk: High|Medium|Low] `path/to/file.ts:112` — <Unconfirmed item and how to confirm it. Omit section if none.>
 
 ## Coverage & Verification
 - **Inspected:** <Exact files, diffs, or functions checked (include 1-hop files).>
@@ -120,13 +122,11 @@ Verdict: FAIL
 
 ### Re-Review Mode
 
-When auditing after fixes against a prior report: inspect prior findings and modified lines/callers, preserve original IDs (`C1`, `C2`, ...), mark fixed items `Resolved`, intentionally kept items `Accepted by author`, and append any new findings with the next number.
+Inspect prior findings, prior `Open Questions`, and modified lines/callers. Preserve original IDs (`C1`, `C2`, ...), mark fixed items `Resolved` (excluded from verdict), intentionally kept items `Accepted by author` with stated rationale (`Medium` cleared from blocking `PASS`; `High`/`Critical` still require explicit owner sign-off via `NEEDS DECISION`, never silent `PASS`), update `Open Questions` (`Resolved` / `Still Open`), count only `Open` items in `Summary`, and append new findings with the next ID.
 
 ## Self-Check
 
-- [ ] First line is an exact verbatim English `Verdict: ...` matching the Unified Verdict rules.
-- [ ] No target files were modified (unless the user explicitly requested fixes).
+- [ ] In read-only audit mode, line 1 is exact verbatim English `Verdict: ...` (or merged multi-skill verdict) and no target files were modified.
 - [ ] Every finding cites `path:line` and includes a concrete minimal counterexample.
-- [ ] Every scanner lead (if used) was verified in source context before reporting.
-- [ ] `Coverage & Verification` lists every file cited anywhere in the report (including `Open Questions`), skipped lenses, and runtime gaps.
-- [ ] No false positives violate Step 4 decision boundaries.
+- [ ] Every `Open Questions` item carries `[Risk: High|Medium|Low]`, and `Coverage & Verification` lists every file cited in the report, skipped lenses, and runtime gaps.
+- [ ] Diff-scope boundary and Step 4 decision boundaries were respected.

@@ -39,7 +39,7 @@ Found 1 Critical fail-open authorization bug (`VT`), 2 High defects (stuck loadi
 - **Fix:** Add `expect(items.length).toBeGreaterThan(0);` immediately before the loop.
 
 ## Open Questions
-- `src/release/api.ts:112` — `POST /v1/deployments` retries on 503 via client interceptor; confirm whether the backend service enforces `Idempotency-Key` deduplication (backend handler is in another repo outside this diff).
+- [Risk: High] `src/release/api.ts:112` — `POST /v1/deployments` retries on 503 via client interceptor; confirm whether the backend service enforces `Idempotency-Key` deduplication (backend handler is in another repo outside this diff).
 
 ## Coverage & Verification
 - **Inspected:** `src/release/gate.ts`, `src/release/api.ts`, `src/components/DeployModal.tsx`, `src/hooks/useRepoSearch.ts`, `src/release/__tests__/gate.test.ts`.

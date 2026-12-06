@@ -64,7 +64,7 @@ Tag `[Needs Visual/Runtime Check]` unless inspecting rendered screenshots:
 
 ### Reduced Motion Accessibility & Theme-Override Boundary
 - Always check **global stylesheets** (`globals.css`, `app.css`) and **root motion providers** (`<MotionConfig reducedMotion="user">`) before flagging a component CSS file for lacking `prefers-reduced-motion` or `:focus-visible`.
-- In **Theme Override / Partial Repos** (e.g., Hugo/Astro/WordPress sites where the upstream theme submodule is absent), report unverified global focus/motion rules as `[Needs Visual/Runtime Check]`—never blindly assert `High` defects on inherited rules.
+- In **Theme Override / Partial Repos** (e.g., Hugo/Astro/WordPress sites where the upstream theme submodule is absent), record unverified global focus/motion rules under **`Open Questions`** with `[Risk: High|Medium|Low]`—never blindly assert `High` defects on inherited rules.
 - Replace spatial travel (`transform`, slide, zoom, parallax) and flashing effects under `@media (prefers-reduced-motion: reduce)` with calm `~150ms opacity` fades—do not strip all visual feedback to `0ms`. Exempt subtle in-place micro-feedback (`1-2px` active press, icon chevron rotation).
 
 ### Opt-In Milestone Craft (Do Not Over-Apply)
