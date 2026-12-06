@@ -11,10 +11,10 @@ A universal statement ("every element in S satisfies P", or `P => Q`) evaluates 
 ### High-Risk Code Traps
 - **JavaScript / TypeScript:**
   - `requiredApprovers.every(u => u.approved)` -> returns `true` when `requiredApprovers` is `[]` (fail-open authorization).
-  - `fields.every(f => f.valid)` -> enables form submission when `fields` has not finished loading (`[]`).
+  - `fields.every(f => f.valid)` -> enables form submission before `fields` loads (`[]`).
+  - Watch for tautological guards like `items.length >= 0` (always true!).
 - **Python:**
-  - `all(check(x) for x in items)` -> returns `True` on empty iterable or exhausted generator.
-  - Note: passing a generator twice makes the second `all(gen)` vacuous `True`!
+  - `all(check(x) for x in items)` -> returns `True` on empty iterable or an already-exhausted generator.
 - **Go / Rust / Java / C#:**
   - Loops initialized with `ok := true` that break on violation, returning `ok` without checking `len(items) == 0`.
   - Rust `iter.all(...)`, Java `stream.allMatch(...)`, C# `Enumerable.All(...)` all return `true` on empty sequences.
@@ -22,14 +22,15 @@ A universal statement ("every element in S satisfies P", or `P => Q`) evaluates 
   - `NOT EXISTS (...)` or empty allow/deny rule sets falling through to allow.
 
 ### High-Risk Test Traps (False-Green Tests)
-- `for (const row of rows) { expect(row.amount).toBeGreaterThan(0); }` -> passes with 0 assertions if `fetchRows()` / mock returns `[]`.
-- Assertions guarded by `if (item.hasError) { expect(...); }` that never execute because the setup never triggered the branch.
-- Property-based tests (`fast-check`, `hypothesis`) or `assume(precondition)` filters so strict that all generated cases are discarded or trivial.
-- Async test callbacks (`then(...)`, event listeners) missing `await` or `expect.assertions(n)` so the test finishes before assertions run.
+- `for (const row of rows) { expect(row.amount).toBeGreaterThan(0); }` or Go `for _, r := range rows { if ... { t.Fatal(...) } }` -> passes with 0 assertions if `rows` is empty.
+- **Timeout-masked vacuity (common in Go/daemon tests):** Test helper stops a subscription/worker on timeout by closing `stop`, which production code treats as a clean `nil` exit -> empty event slice passes a `range` loop with 0 checks.
+- Assertions inside `if` branches or `switch` cases without a hit counter or length check.
+- Property-based tests (`fast-check`, `hypothesis`) or `assume(...)` filters dropping all non-trivial cases.
+- Async assertions (`then(...)`, callbacks) missing `await` or `expect.assertions(n)`.
 
 ### Standard Fixes
-- Guard non-emptiness explicitly: `items.length > 0 && items.every(...)` (or fail-closed when empty).
-- In tests, assert `expect(items.length).toBeGreaterThan(0)` or `expect.assertions(n)` before iterating.
+- Fail closed on empty collections: `items.length > 0 && items.every(...)`.
+- In tests, assert `expect(items.length).toBeGreaterThan(0)` / `len(rows) > 0` / hit-counter flags before or after the loop.
 
 ---
 
@@ -38,78 +39,75 @@ A universal statement ("every element in S satisfies P", or `P => Q`) evaluates 
 **Safety** says "nothing bad happens"; **Liveness** says "something good eventually happens." A frozen program satisfies most safety checks while failing liveness completely.
 
 ### What to Audit
-- **UI Loading / Submit Locks:** `setLoading(true)` or `isSubmitting = true` where a thrown error, early `return`, rejected promise, HTTP timeout, or component unmount bypasses `setLoading(false)`.
-- **Locks / Leases / Semaphores:** Acquired mutex/file-lock/distributed-lock without `try/finally`, Go `defer mu.Unlock()`, Rust RAII guard, or TTL expiry on crash.
-- **State Machines:** States like `uploading`, `authenticating`, `reconnecting` with no transition out on `ERROR`, `TIMEOUT`, or `CANCEL`.
-- **Retries & Polling:** Infinite retry loops without `maxAttempts`, cancellation signal (`AbortSignal` / `context.Context`), or exponential backoff + jitter.
-- **Network Calls:** `fetch` / HTTP clients / RPCs without a timeout (`AbortSignal.timeout` / `context.WithTimeout`).
-
-### Standard Fixes
-- Put terminal cleanup in `finally` / `defer` / RAII drop guards.
-- Enforce bounded timeouts and explicit `CANCEL` / `ERROR` escape transitions on every pending state.
+- **UI Loading / Submit Locks:** `setLoading(true)` or `isSubmitting = true` where a thrown error, early `return`, rejected promise, HTTP timeout, or component unmount bypasses cleanup (`finally`).
+- **Locks / Leases / Semaphores:** Acquired mutex (`Lock`/`RLock`), file lock, or distributed lease without `try/finally`, Go `defer mu.Unlock()`, Rust RAII guard, or TTL expiry. *Note for Go:* short 2-3 line critical sections (`mu.Lock(); x++; mu.Unlock()`) with no early return/panic path are idiomatic and NOT a bug.
+- **State Machines:** Pending states (`uploading`, `authenticating`, `reconnecting`) lacking exit transitions on `ERROR`, `TIMEOUT`, or `CANCEL`.
+- **Retries, Budgets & Polling:**
+  - Infinite retries without `maxAttempts`, cancellation (`AbortSignal` / `context.Context`), or jittered backoff.
+  - **Unclamped retry sleep:** A retry loop with an overall budget (e.g., 30s contention limit) sleeping for an unclamped interval (e.g., `--refresh 3600s`) instead of `min(interval, remainingBudget)`.
+- **Network / RPC Timeouts:** Check whether the project's shared HTTP/RPC client wrapper already configures a default timeout before flagging individual calls; if the wrapper is outside audited scope, record under `Open Questions`.
+- **Go Context & Goroutine Lifecycles:**
+  - Using `err == context.Canceled` / `context.DeadlineExceeded` instead of `errors.Is` (misses wrapped errors).
+  - Spawning background goroutines with `context.Background()` detached from parent shutdown, or calling `Close()` on shared state without joining active worker goroutines.
 
 ---
 
 ## 3. Concurrency, Ordering & Consistency (`RC`)
 
 ### Overlapping Async Reads (Last-Write-Wins Bug)
-- **Trigger:** User types `"r"` (Request 1, takes 600ms), then types `"react"` (Request 2, takes 120ms). Request 2 renders `"react"`, then Request 1 arrives and overwrites the list with `"r"`.
-- **Audit targets:** Search autocomplete, filter chips, pagination, tab switching, route-param data fetching, `useEffect` async fetches.
-- **Standard fixes:** Cancel superseded requests via `AbortController` AND/OR ignore responses whose monotonic `requestId !== latestRequestId`.
+- **Trigger:** User types `"r"` (Request 1, 600ms), then `"react"` (Request 2, 120ms). Request 2 renders `"react"`, then Request 1 resolves and overwrites state with `"r"`.
+- **Audit targets:** Search autocomplete, filter chips, pagination, tab switching, route-param fetching, `useEffect` fetches, TUI/daemon async refresh pipelines.
+- **Fixes:** Cancel superseded requests (`AbortController` / `context.WithCancel`) AND/OR ignore responses whose monotonic `requestId !== latestRequestId`.
 
-### Optimistic UI Three Traps
-1. **Temporary ID reconciliation:** User creates item (`tempId`), then immediately edits/deletes it before server returns real `id`.
-2. **Rapid toggle race:** User clicks Like `on -> off -> on` in 300ms; out-of-order responses flip UI erratically unless serialized or version-stamped.
-3. **Destructive rollback:** Request B fails and rolls back to full pre-B snapshot, wiping out Request C that succeeded concurrently. Rollback must revert only B's delta or replay pending mutations cleanly.
-4. **Forbidden domain:** Flag optimistic success on irreversible, high-risk, or high-failure operations (payments, transfers, destructive deletes, scarce inventory booking).
+### Sync + Async Dual-Path Desync
+- **Trigger:** A synchronous refresh or mutation updates state directly, but forgets to bump/invalidate an in-flight async read sequence number. The older async read later completes with matching `seq` and overwrites the fresh synchronous state.
+- **Fix:** Every synchronous write/refresh must invalidate or advance the async read sequence counter.
+
+### Optimistic UI Traps
+1. **Temporary ID reconciliation:** Item created with `tempId` gets edited/deleted before server returns real `id`.
+2. **Rapid toggle race:** Clicking Like `on -> off -> on` in 300ms causes out-of-order responses to flip UI erratically unless serialized or version-stamped.
+3. **Destructive rollback:** Request B fails and restores a stale pre-B snapshot, wiping out Request C that succeeded concurrently. Revert only B's delta or replay pending mutations.
+4. **Forbidden domain:** Irreversible, financial, or high-failure mutations (payments, transfers, destructive deletes, scarce inventory) must not fake optimistic success (also see `craft-ui`).
 
 ### Read-After-Write / Client Linearizability
-- **Trigger:** User saves settings/profile/status (`POST/PATCH` returns 200), immediately navigates or triggers refetch, and reads stale cached data or lagging read-replica -> UI visibly flashes back to the old value.
-- **Standard fixes:** Update local cache atomically from mutation response, stamp cache entries with monotonic version/timestamp so older query responses cannot overwrite newer writes, or use short-window read-your-writes / primary reads.
-
-### Boundary (Do Not Over-Flag)
-- Do not demand strong linearizability on eventually-consistent dashboards, view counters, or multi-user activity feeds where brief staleness is expected and harmless.
+- **Trigger:** User saves settings/profile (`PATCH` returns 200), immediately navigates or refetches, and reads stale cache or lagging replica -> UI visibly flashes back to old state.
+- **Fixes:** Update local cache atomically from mutation response, version-stamp cache entries monotonically, or use short-window read-your-writes / primary reads.
+- **Boundary:** Do not demand strong linearizability on stale-tolerant analytics, view counters, or multi-user activity feeds.
 
 ---
 
 ## 4. Deadlock & Livelock (`DL`)
 
 ### Concurrency Deadlocks
-- Check Coffman conditions (mutual exclusion, hold-and-wait, no preemption, circular wait).
-- Flag code paths acquiring locks `A` then `B` in one function and `B` then `A` in another.
-- Flag synchronous blocking inside single-threaded event loops or bounded worker pools waiting on tasks queued to the same pool (thread-pool starvation deadlock).
-- Flag unbuffered channels in Go where sender/receiver exits early on error without `select` on `ctx.Done()`.
+- Check Coffman conditions (mutual exclusion, hold-and-wait, no preemption, circular wait): inconsistent lock ordering (`A -> B` vs `B -> A`), calling user callbacks while holding a mutex, blocking on unbuffered channels without `select` on `ctx.Done()`, or thread-pool starvation (outer task blocking on inner task queued to the same bounded pool).
 
-### UI Deadlocks & Livelocks
-- **Modal / Focus-Trap Deadlock:** Two global overlays (e.g., session-expired modal + error dialog) mounted concurrently, each trapping focus or blocking dismissal of the other. Fix: single priority modal queue.
-- **Layout Livelock:** `ResizeObserver` callback changes element height/width or adds content that toggles a scrollbar, changing container width, re-firing `ResizeObserver` forever. Fix: guard with hysteresis / `requestAnimationFrame` / fixed `scrollbar-gutter: stable`.
-- **Retry Livelock:** Multiple clients retrying on identical fixed intervals after collision/429 without random jitter.
+### UI & State-Machine Deadlocks / Livelocks
+- **Self-cancelling read livelock:** A periodic refresh checks an already-cleared queue field instead of tracking the in-flight ID, repeatedly cancelling and restarting the same slow read so it never finishes.
+- **Modal / Focus-Trap Deadlock:** Multiple global overlays mounted simultaneously, trapping focus or blocking dismissal. Fix: single priority modal queue.
+- **Layout Livelock:** `ResizeObserver` mutating size/overflow across a scrollbar threshold infinitely. Fix: hysteresis, `requestAnimationFrame`, or `scrollbar-gutter: stable`.
+- **Retry Livelock:** Multiple clients retrying on identical fixed intervals after 429/collision without random jitter.
 
 ---
 
 ## 5. Idempotency, Backpressure & Failure Isolation (`IB`)
 
 ### Idempotency
-- **Audit targets:** Order creation, payment charges, credit deduction, email/webhook dispatch, resource provisioning, job submission.
-- **Check:** If the client retries due to timeout/offline reconnect or double-click, does the server deduplicate using a client-generated `Idempotency-Key` (or natural unique key) and return the original result?
+- Mutations with real side effects (order creation, charge, credit deduction, email/webhook dispatch, job provisioning) must deduplicate network retries and double-submits via `Idempotency-Key` or natural unique constraints.
 
 ### Backpressure & Event Rate Control
-- **High-rate streams (WebSocket, SSE, terminal/log streams, telemetry):**
-  - Anti-pattern: calling `setState` / DOM append on every incoming frame, or pushing into an unbounded array (`logs.push(msg)` -> OOM).
-  - Fix: bounded ring buffer + batch UI flushes via `requestAnimationFrame` (or time-slice window) + server pause/drop-oldest policy.
+- **High-rate streams (WebSocket, SSE, terminal/log streams):** Avoid per-message `setState`/DOM writes and unbounded `.push()` arrays. Use a bounded ring buffer + `requestAnimationFrame`/time-window batching + drop-oldest or producer backpressure.
 - **Debounce vs Throttle (never swap them):**
   - **Debounce** (wait for pause, fire last): search input, form validation, autosave.
-  - **Throttle** (steady max cadence): `scroll`, `resize`, `mousemove`/`pointermove`, progress reporters.
+  - **Throttle** (steady max cadence): `scroll`, `resize`, `mousemove`/`pointermove`, progress updates. Note: `{ passive: true }` is NOT throttling.
 
 ### Failure Isolation & Tail Latency (P99)
-- **Graceful degradation:** Secondary widgets (recommendations, telemetry, avatars, `localStorage` in private mode) must be wrapped in independent error boundaries / `try-catch` fallbacks so they never crash the core user path.
-- **Tail latency amplification:** If a screen fans out to `N` endpoints via a single blocking `Promise.all`, probability of hitting a P99 outlier is `1 - 0.99^N` (for `N=20`, ~18%). Prefer independent streaming/suspense boundaries or `Promise.allSettled` for non-critical dependencies, and eliminate avoidable serial request waterfalls.
+- Wrap secondary widgets and `localStorage` access in independent error boundaries / `try-catch` fallbacks so failures never blank the core path (see `craft-ui` for UI fallback presentation).
+- Avoid single-budget serial loops or blocking `Promise.all` across heterogeneous backends where one hanging P99 dependency starves healthy backends (probability of hitting P99 across `N` calls is `1 - 0.99^N`). Use per-backend sub-timeouts, concurrent fan-out, or `Promise.allSettled` for non-critical dependencies.
 
 ---
 
 ## 6. Stable Identity (`SI`)
 
-- **Anti-pattern:** `items.map((item, i) => <Row key={i} ... />)` or `:key="index"` or `key={Math.random()}` on lists that support insertion at top/middle, deletion, filtering, or sorting.
-- **Failure mode:** Uncontrolled inputs, focus, checkboxes, open disclosures, or animations attach to the wrong item after reorder/removal; random keys force full remounts on every render.
-- **Fix:** Bind `key` to a stable entity ID generated at creation time.
-- **Boundary:** Do not flag static, immutable lists (e.g., fixed breadcrumb segments or static skeleton placeholders) that never reorder or hold local state.
+- **Anti-pattern:** `items.map((item, i) => <Row key={i} />)`, `` key={`row-${index}`} ``, `:key="index"`, or `key={Math.random()}` / `crypto.randomUUID()` inside render on lists supporting insert, delete, filter, or reorder.
+- **Fix:** Bind `key` to a stable entity ID created once with the data item.
+- **Boundary:** Do not flag static, immutable, stateless lists (e.g., fixed breadcrumbs or static skeleton rows).

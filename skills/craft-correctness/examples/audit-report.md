@@ -4,7 +4,7 @@
 Verdict: FAIL
 
 ## Summary
-Found 1 Critical fail-open authorization bug (`VT`), 2 High defects (stuck loading mask on error `LV`, out-of-order search overwrite `RC`), and 1 Medium false-green unit test (`VT`).
+Found 1 Critical fail-open authorization bug (`VT`), 2 High defects (stuck loading mask on error `LV`, out-of-order search overwrite `RC`), and 1 Medium latent vacuous unit test (`VT`).
 
 ## Findings
 
@@ -32,17 +32,17 @@ Found 1 Critical fail-open authorization bug (`VT`), 2 High defects (stuck loadi
 - **Impact:** Displayed results silently disagree with the search input value.
 - **Fix:** Create an `AbortController` per effect run (aborting in cleanup) and guard `setResults` with a monotonic `requestId` ref.
 
-### [C4] Order-validation test passes with zero assertions on empty fixture (`Medium` · `VT`)
+### [C4] Order-validation test turns silently green if fixture filters to empty (`Medium` · `VT`)
 - **Location:** `src/release/__tests__/gate.test.ts:51-58`
-- **Counterexample:** `const items = filterPending(seed);` returns `[]` if fixture status casing changes; the `for (const item of items) { expect(...); }` loop runs 0 times and Vitest reports PASS.
-- **Impact:** Silent false-green regression test.
+- **Counterexample:** Current `seed` produces 3 items so assertions run today, but if fixture status casing changes and `filterPending(seed)` returns `[]`, `for (const item of items) { expect(...); }` executes 0 times and Vitest still reports PASS.
+- **Impact:** Latent false-green regression test (would silently mask future filter regressions).
 - **Fix:** Add `expect(items.length).toBeGreaterThan(0);` immediately before the loop.
 
 ## Open Questions
-- `src/release/api.ts:112` — `POST /v1/deployments` retries on 503 via client interceptor; confirm whether backend enforces `Idempotency-Key` deduplication (server handler was outside the audited diff).
+- `src/release/api.ts:112` — `POST /v1/deployments` retries on 503 via client interceptor; confirm whether the backend service enforces `Idempotency-Key` deduplication (backend handler is in another repo outside this diff).
 
 ## Coverage & Verification
-- **Inspected:** `src/release/gate.ts`, `src/components/DeployModal.tsx`, `src/hooks/useRepoSearch.ts`, `src/release/__tests__/gate.test.ts`.
+- **Inspected:** `src/release/gate.ts`, `src/release/api.ts`, `src/components/DeployModal.tsx`, `src/hooks/useRepoSearch.ts`, `src/release/__tests__/gate.test.ts`.
 - **Lenses Applied:** `VT`, `LV`, `RC`, `DL`, `IB`, `SI`.
 - **Lenses Skipped:** None.
 - **Not Verified at Runtime:** Live concurrency/load behavior and backend idempotency deduplication (static inspection only).
