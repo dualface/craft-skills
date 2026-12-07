@@ -1,8 +1,16 @@
+<div align="center">
+
+<img src="docs/images/craft-skills-icon.svg" alt="craft-skills logo" width="128">
+
 # craft-skills
 
-**语言 / Language：** [English](README.md) | 简体中文
-
 一组面向 AI 编码 Agent 的纯文本实战型工程与产品打磨 Skills，专治代码隐蔽缺陷、界面与 CLI 文案粗糙、以及前端交互的“Demo 感”。
+
+[English](README.md) | **简体中文**
+
+</div>
+
+[![craft-skills - 面向 AI 编码 Agent 的实战型打磨 Skills](docs/star-please.png)](https://github.com/dualface/craft-skills)
 
 灵感源自 [Craft 69](https://dualface.dev/lab/craft-69/?lang=zh) 收录的高杠杆工程与产品词汇（整合自 [@poteto](https://x.com/poteto/status/2128224903812006072) 与 [@chenchengpro](https://x.com/chenchengpro/status/2128692083011789077)），但**刻意不与文章章节 1:1 对应**，而是围绕 AI Agent 在真实研发中的系统性失灵场景重新组织，追求拿来就能发挥效力。
 
@@ -113,3 +121,14 @@ craft-skills/
 ## 许可证
 
 基于 MIT 协议开源，详见 [LICENSE](LICENSE)。
+
+---
+
+## 关于作者与更多项目
+
+作者：**dualface** — [个人主页](https://dualface.dev/) | [X (@dualface)](https://x.com/dualface) | [电子邮件](mailto:dualface@gmail.com)
+
+- [QuickTUI](https://quicktui.ai/)：手机上的完整终端，适用于任何编码 Agent。自托管直连，单台主机免费。
+- [Kander](https://github.com/dualface/kander)：强规则驱动的多 Agent 看板调度，内置独立审核与交付门禁。
+- [ste-zh](https://github.com/dualface/ste-zh)：让 Agent 按 ASD-STE100 原则用简体中文汇报结果，结论先行、状态词固定、写明是否验证。
+- [ste-zht](https://github.com/dualface/ste-zht)：ASD-STE100 简化技术中文规范的繁体中文（台灣用語）版本。

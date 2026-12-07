@@ -1,8 +1,16 @@
+<div align="center">
+
+<img src="docs/images/craft-skills-icon.svg" alt="craft-skills logo" width="128">
+
 # craft-skills
 
-**Language / 语言：** English | [简体中文](README-CN.md)
-
 A suite of pure-text operational Agent Skills for catching silent engineering bugs, sharpening interface copy, and elevating UI responsiveness, state resilience, and motion craft.
+
+**English** | [简体中文](README-CN.md)
+
+</div>
+
+[![craft-skills - Operational Agent Skills for Real Craft](docs/star-please.png)](https://github.com/dualface/craft-skills)
 
 Inspired by the high-leverage engineering and product vocabulary collected in [Craft 69](https://dualface.dev/lab/craft-69/en/?lang=en) (synthesized from [@poteto](https://x.com/poteto/status/2128224903812006072) and [@chenchengpro](https://x.com/chenchengpro/status/2128692083011789077)), **redesigned around real AI agent failure modes** rather than mirroring a glossary.
 
@@ -115,3 +123,14 @@ craft-skills/
 ## License
 
 MIT License. See [LICENSE](LICENSE).
+
+---
+
+## Author & More Projects
+
+Created by **dualface** — [Homepage](https://dualface.dev/) | [X (@dualface)](https://x.com/dualface) | [Email](mailto:dualface@gmail.com)
+
+- [QuickTUI](https://quicktui.ai/): a full terminal for any coding agent, on your phone. Self-hosted, direct connection. Free for a single host.
+- [Kander](https://github.com/dualface/kander): strict rule-driven multi-agent kanban orchestration with built-in independent review and delivery gates.
+- [ste-zh](https://github.com/dualface/ste-zh): an agent skill that makes agents report results in Simplified Chinese by ASD-STE100 principles: conclusion first, fixed status words, explicit verification state.
+- [ste-zht](https://github.com/dualface/ste-zht): Traditional Chinese (繁體中文) edition of the ASD-STE100 agent reporting skill.
