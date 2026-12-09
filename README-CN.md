@@ -12,7 +12,14 @@
 
 [![craft-skills - 面向 AI 编码 Agent 的实战型打磨 Skills](docs/star-please.png)](https://github.com/dualface/craft-skills)
 
-灵感源自 [Craft 69](https://dualface.dev/lab/craft-69/?lang=zh) 收录的高杠杆工程与产品词汇（整合自 [@poteto](https://x.com/poteto/status/2128224903812006072) 与 [@chenchengpro](https://x.com/chenchengpro/status/2128692083011789077)），但**刻意不与文章章节 1:1 对应**，而是围绕 AI Agent 在真实研发中的系统性失灵场景重新组织，追求拿来就能发挥效力。
+> [!TIP]
+> ### 📖 配套阅读：[Craft 69 — 看懂这些 Skill 背后的词汇](https://dualface.dev/lab/craft-69/?lang=zh)
+>
+> 69 个产品与工程高杠杆词汇的交互式索引，每个词都有可操作的示例。读 Craft 69 认识这些词，装 craft-skills 让 Agent 把它们用起来。
+>
+> **[浏览词汇索引 →](https://dualface.dev/lab/craft-69/?lang=zh)** · **[体验 69 个交互示例 →](https://dualface.dev/lab/craft-69/demos/index.html?lang=zh)** · [源码](https://github.com/dualface/learning-lab/tree/main/craft-69)
+
+这组 Skill 的灵感源自 Craft 69 收录的词汇（整合自 [@poteto](https://x.com/poteto/status/2128224903812006072) 与 [@chenchengpro](https://x.com/chenchengpro/status/2128692083011789077)），但**刻意不与文章章节 1:1 对应**，而是围绕 AI Agent 在真实研发中的系统性失灵场景重新组织，追求拿来就能发挥效力。
 
 > 💡 所有 Skill 的执行指令均使用英文编写（便于跨模型稳定遵循），输出语言会自动跟随你的对话语言（只读审计模式下首行 `Verdict: <STATUS>` 保持英文原样，方便接入自动化审核门禁），且文案改写严格保留产品自身的界面语言。
 

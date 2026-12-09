@@ -12,7 +12,14 @@ A suite of pure-text operational Agent Skills for catching silent engineering bu
 
 [![craft-skills - Operational Agent Skills for Real Craft](docs/star-please.png)](https://github.com/dualface/craft-skills)
 
-Inspired by the high-leverage engineering and product vocabulary collected in [Craft 69](https://dualface.dev/lab/craft-69/en/?lang=en) (synthesized from [@poteto](https://x.com/poteto/status/2128224903812006072) and [@chenchengpro](https://x.com/chenchengpro/status/2128692083011789077)), **redesigned around real AI agent failure modes** rather than mirroring a glossary.
+> [!TIP]
+> ### 📖 Companion: [Craft 69 — see the concepts behind these skills](https://dualface.dev/lab/craft-69/en/?lang=en)
+>
+> An interactive index of 69 high-leverage product and engineering concepts, each with a live demo. Read Craft 69 to learn the words; install craft-skills to have your agent apply them.
+>
+> **[Browse the index →](https://dualface.dev/lab/craft-69/en/?lang=en)** · **[Try the 69 live demos →](https://dualface.dev/lab/craft-69/en/demos/index.html?lang=en)** · [Source](https://github.com/dualface/learning-lab/tree/main/craft-69)
+
+These skills are inspired by the vocabulary collected in Craft 69 (synthesized from [@poteto](https://x.com/poteto/status/2128224903812006072) and [@chenchengpro](https://x.com/chenchengpro/status/2128692083011789077)), but are **redesigned around real AI agent failure modes** rather than mirroring a glossary.
 
 > 💡 Skill instructions are authored in English for consistent cross-model execution. Reports automatically follow your conversation language (keeping line 1 `Verdict: <STATUS>` in verbatim English for automated review gates), and copy rewrites always match your product's UI language(s).
 
